@@ -1,0 +1,18 @@
+name: PR Complexity
+description: Scores a pull request by the information content of its diff, compressed against the codebase it modifies
+author: sebMellen
+branding:
+  icon: activity
+  color: purple
+inputs:
+  token:
+    description: GitHub token used to post the PR comment
+    required: true
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: node ${{ github.action_path }}/score.mjs

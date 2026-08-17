@@ -9,10 +9,18 @@ inputs:
     description: GitHub token used to post the PR comment
     required: true
     default: ${{ github.token }}
+outputs:
+  points:
+    description: Complexity points for the PR (log scale, signed)
+    value: ${{ steps.score.outputs.points }}
+  net_bytes:
+    description: Net complexity in bytes
+    value: ${{ steps.score.outputs.net_bytes }}
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: score
+      shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
       run: node ${{ github.action_path }}/score.mjs

@@ -2,7 +2,7 @@
 
 A GitHub Action that scores pull requests by **information content** instead of lines of code.
 
-It compresses the diff against the rest of your codebase (brotli). Code that repeats existing patterns — boilerplate, renames, house style — compresses to almost nothing. Genuinely new logic doesn't. Deletions earn symmetric credit. The result is a single number approximating the Kolmogorov complexity of the change given the codebase: `K(diff | repo)`.
+It compresses the diff against the rest of your codebase (brotli). Code that repeats existing patterns — boilerplate, renames, house style — compresses to almost nothing. Genuinely new logic doesn't. Deletions earn symmetric credit. The raw byte count is then mapped onto a log-scale points score approximating the Kolmogorov complexity of the change given the codebase: `K(diff | repo)`.
 
 Lockfiles, generated code, and build output are ignored.
 
@@ -30,11 +30,22 @@ The action posts one comment per PR and updates it on every push.
 
 ## Reading the score
 
-| Net score | Meaning |
-|---|---|
-| `< 0` | Net simplifier — the PR removes more information than it adds. Reward these. |
-| `≈ 0` | Refactor, rename, or boilerplate. Big diff, little new logic. |
-| `> 0` | New complexity the codebase didn't already contain. |
+**Points = `10 · log2(1 + bytes/100)`**, signed — so 10 pts ≈ 100 bytes of novel logic, and every +10 points means twice as much new information. Deletions push the score negative by the same formula.
+
+| Points | Band | Meaning |
+|---|---|---|
+| `≤ 0` | net simplifier | Removes more information than it adds. Reward these. |
+| `< 20` | trivial | Typos, config tweaks, one-line fixes. |
+| `< 40` | small | A focused fix or small feature slice. |
+| `< 60` | moderate | Real new logic; review carefully. |
+| `< 80` | large | Heavy new complexity — should earn its keep. |
+| `≥ 80` | split-worthy | ~25 KB+ of novel compressed logic. Split it. |
+
+Because the scale is anchored to information content rather than repo size, a point means roughly the same thing across codebases.
+
+## Outputs
+
+The action sets `points` and `net_bytes` as step outputs, so you can gate on them (e.g. require extra review above a threshold).
 
 ## How it works
 

@@ -81,17 +81,40 @@ const removed = marginal(files.map((f) => f.removed.join('\n')).join('\n'));
 const net = added - removed;
 const sign = net > 0 ? '+' : '';
 
+const toPoints = (b) => {
+  const p = Math.round(10 * Math.log2(1 + Math.abs(b) / 100));
+  return b < 0 ? -p : p;
+};
+const points = toPoints(net);
+
+const band =
+  points <= 0
+    ? 'net simplifier'
+    : points < 20
+      ? 'trivial'
+      : points < 40
+        ? 'small'
+        : points < 60
+          ? 'moderate'
+          : points < 80
+            ? 'large'
+            : 'split-worthy';
+
 const verdict =
-  net <= 0
-    ? 'Net simplifier. Nice.'
-    : net < 2000
-      ? 'Small amount of new logic.'
-      : net < 10000
-        ? 'Moderate new complexity.'
-        : 'Heavy new complexity — consider splitting.';
+  points <= 0
+    ? 'Net simplifier — reward these.'
+    : points < 20
+      ? 'Trivial change.'
+      : points < 40
+        ? 'Small amount of new logic.'
+        : points < 60
+          ? 'Moderate new complexity.'
+          : points < 80
+            ? 'Large new complexity — make sure it earns its keep.'
+            : 'Very heavy new complexity — strongly consider splitting.';
 
 const body = `${MARKER}
-### PR complexity: \`${sign}${net} bytes\`
+### PR complexity: **${points} pts** (${band})
 
 | | |
 |---|---:|
@@ -101,9 +124,13 @@ const body = `${MARKER}
 
 ${verdict}
 
-<sub>Approximates K(diff | codebase): the marginal brotli-compressed size of the change given the repo it modifies. Boilerplate that repeats existing patterns scores ~0; genuinely new logic doesn't. Lockfiles, generated code and build output are excluded.</sub>`;
+<sub>Approximates K(diff | codebase): the marginal brotli-compressed size of the change given the repo it modifies, on a log scale — 10 pts ≈ 100 bytes of novel logic, every +10 pts doubles it. <20 trivial · <40 small · <60 moderate · <80 large · ≥80 split-worthy. Lockfiles, generated code and build output are excluded.</sub>`;
+
+console.log(JSON.stringify({ pr: pr.number, added, removed, net, points, band }));
 
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, body);
+if (process.env.GITHUB_OUTPUT)
+  appendFileSync(process.env.GITHUB_OUTPUT, `points=${points}\nnet_bytes=${net}\n`);
 
 const [owner, repo] = process.env.GITHUB_REPOSITORY.split('/');
 const api = `https://api.github.com/repos/${owner}/${repo}`;

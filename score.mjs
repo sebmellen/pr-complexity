@@ -81,37 +81,41 @@ const removed = marginal(files.map((f) => f.removed.join('\n')).join('\n'));
 const net = added - removed;
 const sign = net > 0 ? '+' : '';
 
+const CEILING_BYTES = 16 * 1024;
+const SCALE = 100 / Math.log2(1 + CEILING_BYTES / 100);
 const toPoints = (b) => {
-  const p = Math.round(10 * Math.log2(1 + Math.abs(b) / 100));
-  return b < 0 ? -p : p;
+  const p = Math.round(SCALE * Math.log2(1 + Math.abs(b) / 100));
+  return (b < 0 ? -1 : 1) * Math.min(100, p);
 };
 const points = toPoints(net);
 
 const band =
   points <= 0
     ? 'net simplifier'
-    : points < 20
+    : points < 25
       ? 'trivial'
-      : points < 40
+      : points < 45
         ? 'small'
-        : points < 60
+        : points < 65
           ? 'moderate'
-          : points < 80
+          : points < 85
             ? 'large'
             : 'split-worthy';
 
 const verdict =
   points <= 0
     ? 'Net simplifier — reward these.'
-    : points < 20
+    : points < 25
       ? 'Trivial change.'
-      : points < 40
+      : points < 45
         ? 'Small amount of new logic.'
-        : points < 60
+        : points < 65
           ? 'Moderate new complexity.'
-          : points < 80
+          : points < 85
             ? 'Large new complexity — make sure it earns its keep.'
-            : 'Very heavy new complexity — strongly consider splitting.';
+            : points < 100
+              ? 'Very heavy new complexity — strongly consider splitting.'
+              : 'At the limit — this PR is too big to review. Split it.';
 
 const body = `${MARKER}
 ### PR complexity: **${points} pts** (${band})
@@ -124,7 +128,7 @@ const body = `${MARKER}
 
 ${verdict}
 
-<sub>Approximates K(diff | codebase): the marginal brotli-compressed size of the change given the repo it modifies, on a log scale — 10 pts ≈ 100 bytes of novel logic, every +10 pts doubles it. <20 trivial · <40 small · <60 moderate · <80 large · ≥80 split-worthy. Lockfiles, generated code and build output are excluded.</sub>`;
+<sub>Approximates K(diff | codebase): the marginal brotli-compressed size of the change given the repo it modifies, on a Fahrenheit-style 0–100 scale — 0 = no new information, 50 ≈ 1.7 KB of novel logic, 100 = the limit (~16 KB). <25 trivial · <45 small · <65 moderate · <85 large · ≥85 split-worthy. Lockfiles, generated code and build output are excluded.</sub>`;
 
 console.log(JSON.stringify({ pr: pr.number, added, removed, net, points, band }));
 

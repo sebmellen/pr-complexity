@@ -32,19 +32,19 @@ The action posts one comment per PR and updates it on every push.
 
 Points are a **Fahrenheit-style 0–100 scale**: 0 means the PR adds no new information, and 100 is the limit — roughly 16 KB of novel compressed logic, the largest change that should ever land in one PR. Scores are clamped to ±100.
 
-**Points = `min(100, 13.6 · log2(1 + bytes/100))`**, signed — deletions push negative.
+**Points = `min(100, 5 · log2(1 + bytes/100)^1.5)`**, signed — deletions push negative. The 1.5 exponent compresses the everyday range (most PRs land under 50) and stretches the top end, so genuinely huge changes still shoot toward the ceiling.
 
 | Points | Band | Meaning |
 |---|---|---|
 | `≤ 0` | net simplifier | Removes more information than it adds. Reward these. |
-| `< 25` | trivial | Typos, config tweaks, one-line fixes. |
-| `< 45` | small | A focused fix or small feature slice. |
-| `< 65` | moderate | Real new logic; review carefully. |
-| `< 85` | large | Heavy new complexity — should earn its keep. |
-| `85–99` | split-worthy | Strongly consider splitting. |
+| `< 10` | trivial | Typos, config tweaks, one-line fixes. |
+| `< 30` | small | A focused fix or small feature slice. |
+| `< 50` | moderate | Real new logic; review carefully. |
+| `< 70` | large | Heavy new complexity — should earn its keep. |
+| `70–99` | split-worthy | Strongly consider splitting. |
 | `100` | the limit | Too big to review. Split it. |
 
-Calibration data from a large production TypeScript API: focused bug fixes score 5–15, meaty fixes 30–50, feature slices 45–65, and a whole new platform API prototype (~3.3K lines) scores 86. Because the scale is anchored to information content rather than repo size, a point means roughly the same thing across codebases.
+Calibration data from a large production TypeScript API: focused bug fixes score 2–17, meaty fixes ~30, feature slices 41–51, major upgrades (Prisma v7, CI reworks) 60–72, and a whole new platform API prototype (~3.3K lines) scores 79. Because the scale is anchored to information content rather than repo size, a point means roughly the same thing across codebases.
 
 ## Outputs
 

@@ -82,9 +82,9 @@ const net = added - removed;
 const sign = net > 0 ? '+' : '';
 
 const CEILING_BYTES = 16 * 1024;
-const SCALE = 100 / Math.log2(1 + CEILING_BYTES / 100);
+const SCALE = 100 / Math.pow(Math.log2(1 + CEILING_BYTES / 100), 1.5);
 const toPoints = (b) => {
-  const p = Math.round(SCALE * Math.log2(1 + Math.abs(b) / 100));
+  const p = Math.round(SCALE * Math.pow(Math.log2(1 + Math.abs(b) / 100), 1.5));
   return (b < 0 ? -1 : 1) * Math.min(100, p);
 };
 const points = toPoints(net);
@@ -92,26 +92,26 @@ const points = toPoints(net);
 const band =
   points <= 0
     ? 'net simplifier'
-    : points < 25
+    : points < 10
       ? 'trivial'
-      : points < 45
+      : points < 30
         ? 'small'
-        : points < 65
+        : points < 50
           ? 'moderate'
-          : points < 85
+          : points < 70
             ? 'large'
             : 'split-worthy';
 
 const verdict =
   points <= 0
     ? 'Net simplifier — reward these.'
-    : points < 25
+    : points < 10
       ? 'Trivial change.'
-      : points < 45
+      : points < 30
         ? 'Small amount of new logic.'
-        : points < 65
+        : points < 50
           ? 'Moderate new complexity.'
-          : points < 85
+          : points < 70
             ? 'Large new complexity — make sure it earns its keep.'
             : points < 100
               ? 'Very heavy new complexity — strongly consider splitting.'
@@ -128,7 +128,7 @@ const body = `${MARKER}
 
 ${verdict}
 
-<sub>Approximates K(diff | codebase): the marginal brotli-compressed size of the change given the repo it modifies, on a Fahrenheit-style 0–100 scale — 0 = no new information, 50 ≈ 1.7 KB of novel logic, 100 = the limit (~16 KB). <25 trivial · <45 small · <65 moderate · <85 large · ≥85 split-worthy. Lockfiles, generated code and build output are excluded.</sub>`;
+<sub>Approximates K(diff | codebase): the marginal brotli-compressed size of the change given the repo it modifies, on a Fahrenheit-style 0–100 scale — 0 = no new information, 50 ≈ 2.4 KB of novel logic, 100 = the limit (~16 KB). <10 trivial · <30 small · <50 moderate · <70 large · ≥70 split-worthy. Lockfiles, generated code and build output are excluded.</sub>`;
 
 console.log(JSON.stringify({ pr: pr.number, added, removed, net, points, band }));
 

@@ -28,6 +28,27 @@ jobs:
 
 The action posts one comment per PR and updates it on every push.
 
+## CLI (for humans and agents)
+
+Zero dependencies, runs anywhere with Node 20+ and git:
+
+```bash
+npx github:sebmellen/pr-complexity            # score uncommitted changes vs HEAD (incl. untracked files)
+npx github:sebmellen/pr-complexity --base main  # score HEAD vs merge-base of main (PR mode)
+npx github:sebmellen/pr-complexity --json       # machine-readable, per-file attribution
+npx github:sebmellen/pr-complexity --budget 40  # exit 1 if over budget
+```
+
+Because the score is cheap, deterministic, and signed, an agent can optimize against it — implement, score, simplify, repeat. The cheapest way to lower the score is to reuse existing patterns and delete dead code, so gaming it mostly means doing the right thing:
+
+```bash
+while ! pr-complexity --budget 40 --json > score.json; do
+  agent "Reduce complexity. Biggest contributors: $(jq -c '.files[:5]' score.json)"
+done
+```
+
+Always constrain on behavior (tests must pass) — the score is a simplicity prior, not proof of correctness.
+
 ## Reading the score
 
 Points are a **Fahrenheit-style 0–100 scale**: 0 means the PR adds no new information, and 100 is the limit — roughly 16 KB of novel compressed logic, the largest change that should ever land in one PR. Scores are clamped to ±100.
@@ -44,7 +65,7 @@ Points are a **Fahrenheit-style 0–100 scale**: 0 means the PR adds no new info
 | `70–99` | split-worthy | Strongly consider splitting. |
 | `100` | the limit | Too big to review. Split it. |
 
-Calibration data from a large production TypeScript API: focused bug fixes score 2–17, meaty fixes ~30, feature slices 41–51, major upgrades (Prisma v7, CI reworks) 60–72, and a whole new platform API prototype (~3.3K lines) scores 79. Because the scale is anchored to information content rather than repo size, a point means roughly the same thing across codebases.
+Calibration data from a large production TypeScript API: focused bug fixes score 5–33, feature slices 48–63, major upgrades (Prisma v7, CI reworks) 68–77, and a whole new platform API prototype (~3.3K lines) scores 85. Because the scale is anchored to information content rather than repo size, a point means roughly the same thing across codebases.
 
 ## Outputs
 
@@ -55,8 +76,8 @@ The action sets `points` and `net_bytes` as step outputs, so you can gate on the
 1. Diff the PR against its merge base (`git diff base...head`).
 2. Drop lockfiles, `*.gen.*`, `*.pb.*`, minified files, `dist/`, `node_modules/`, etc.
 3. Strip comments and whitespace from the added/removed lines.
-4. Concatenate the repo's source files (capped at 256 KB) as a compression context.
-5. Score = `compress(context + added) − compress(context)` minus the same for removed lines.
+4. Concatenate the repo's source files (capped at 256 KB, excluding the files being changed so new code can't compress against itself) as a compression context.
+5. Score = `compress(context + added) − compress(context)` minus the same for removed lines, summed per file so every byte is attributable.
 
 Because compression is a novelty detector, unusual identifiers, magic numbers, and new abstractions cost full entropy, while the 50th `return` statement costs ~zero.
 

@@ -1,0 +1,9 @@
+{
+  "name": "pr-complexity",
+  "version": "1.2.0",
+  "description": "Score code changes by information content — K(diff | codebase)",
+  "type": "module",
+  "bin": {
+    "pr-complexity": "./cli.mjs"
+  }
+}

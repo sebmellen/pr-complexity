@@ -1,0 +1,109 @@
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { brotliCompressSync, constants } from 'node:zlib';
+
+export const INCLUDE = /\.(ts|tsx|js|jsx|mts|cts|json|ya?ml|md|css|scss|html)$/;
+export const EXCLUDE = [
+  /(^|\/)node_modules\//,
+  /(^|\/)(dist|build|out|coverage|vendor|fixtures?)(\/|$)/,
+  /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb)$/,
+  /\.(min\.(js|css)|map|snap|lock|gen\.\w+|pb\.\w+)$/i,
+];
+export const CTX_LIMIT = 256 * 1024;
+
+export const scoreable = (p) => INCLUDE.test(p) && !EXCLUDE.some((re) => re.test(p));
+
+export const sh = (cmd) => execSync(cmd, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+
+const CEILING_BYTES = 16 * 1024;
+const SCALE = 100 / Math.pow(Math.log2(1 + CEILING_BYTES / 100), 1.5);
+
+export const toPoints = (b) => {
+  const p = Math.round(SCALE * Math.pow(Math.log2(1 + Math.abs(b) / 100), 1.5));
+  return (b < 0 ? -1 : 1) * Math.min(100, p);
+};
+
+export const bandOf = (points) =>
+  points <= 0
+    ? 'net simplifier'
+    : points < 10
+      ? 'trivial'
+      : points < 30
+        ? 'small'
+        : points < 50
+          ? 'moderate'
+          : points < 70
+            ? 'large'
+            : 'split-worthy';
+
+export function parseDiff(diff) {
+  const files = [];
+  let cur = null;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('diff --git')) {
+      cur = null;
+      continue;
+    }
+    if (line.startsWith('+++ ')) {
+      if (line.startsWith('+++ b/') && scoreable(line.slice(6))) {
+        cur = { path: line.slice(6), added: [], removed: [] };
+        files.push(cur);
+      }
+      continue;
+    }
+    if (!cur) continue;
+    if (line.startsWith('+')) cur.added.push(line.slice(1));
+    else if (line.startsWith('-')) cur.removed.push(line.slice(1));
+  }
+  return files;
+}
+
+const norm = (s) =>
+  s
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|\s)\/\/[^\n]*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const compress = (s) =>
+  brotliCompressSync(Buffer.from(s), {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
+  }).length;
+
+// Repo content as compression context, excluding files present in the diff
+// so new code can't compress against itself.
+export function buildContext(excludePaths = new Set()) {
+  let ctx = '';
+  for (const p of sh('git ls-files').split('\n')) {
+    if (ctx.length >= CTX_LIMIT) break;
+    if (!p || !scoreable(p) || excludePaths.has(p)) continue;
+    try {
+      ctx += readFileSync(p, 'utf8') + '\n';
+    } catch {}
+  }
+  return ctx.slice(0, CTX_LIMIT);
+}
+
+// Per-file marginal compressed sizes; totals are the sum, so every byte of
+// the score is attributable to a file.
+export function score(files) {
+  const ctx = buildContext(new Set(files.map((f) => f.path)));
+  const cCtx = compress(ctx);
+  const marginal = (lines) => {
+    const t = norm(lines.join('\n'));
+    return t ? Math.max(0, compress(ctx + t) - cCtx) : 0;
+  };
+  for (const f of files) {
+    f.addedBytes = marginal(f.added);
+    f.removedBytes = marginal(f.removed);
+    f.netBytes = f.addedBytes - f.removedBytes;
+    delete f.added;
+    delete f.removed;
+  }
+  files.sort((a, b) => b.netBytes - a.netBytes);
+  const added = files.reduce((a, f) => a + f.addedBytes, 0);
+  const removed = files.reduce((a, f) => a + f.removedBytes, 0);
+  const net = added - removed;
+  const points = toPoints(net);
+  return { added, removed, net, points, band: bandOf(points), files };
+}

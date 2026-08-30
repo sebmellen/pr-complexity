@@ -26,6 +26,13 @@ export const toPoints = (b) => {
   return (b < 0 ? -1 : 1) * Math.min(100, p);
 };
 
+// File-scatter penalty: every file is a fresh review context even when its
+// diff is informationally cheap (renames, repeated patterns). Free up to 10
+// files, +6 pts per doubling beyond, capped at +30 so bytes stay dominant.
+// Net-negative PRs are exempt — don't tax simplification.
+export const scatterOf = (n) =>
+  n <= 10 ? 0 : Math.min(30, Math.round(6 * Math.log2(n / 10)));
+
 export const bandOf = (points) =>
   points <= 0
     ? 'net simplifier'
@@ -92,8 +99,9 @@ export function buildContext(excludePaths = new Set()) {
   return ctx.slice(0, CTX_LIMIT);
 }
 
-// Per-file marginal compressed sizes; totals are the sum, so every byte of
-// the score is attributable to a file.
+// Totals are pooled across files: a pattern repeated in 20 files is one
+// idea, not twenty — the file-scatter penalty separately captures the
+// per-file review burden. Per-file bytes are for attribution only.
 export function score(files) {
   const ctx = buildContext(new Set(files.map((f) => f.path)));
   const cCtx = compress(ctx);
@@ -101,6 +109,8 @@ export function score(files) {
     const t = norm(lines.join('\n'));
     return t ? Math.max(0, compress(ctx + t) - cCtx) : 0;
   };
+  const added = marginal(files.flatMap((f) => f.added));
+  const removed = marginal(files.flatMap((f) => f.removed));
   for (const f of files) {
     f.addedBytes = marginal(f.added);
     f.removedBytes = marginal(f.removed);
@@ -109,9 +119,19 @@ export function score(files) {
     delete f.removed;
   }
   files.sort((a, b) => b.netBytes - a.netBytes);
-  const added = files.reduce((a, f) => a + f.addedBytes, 0);
-  const removed = files.reduce((a, f) => a + f.removedBytes, 0);
   const net = added - removed;
-  const points = toPoints(net);
-  return { added, removed, net, points, band: bandOf(points), files };
+  const bytePoints = toPoints(net);
+  const scatter = net > 0 ? scatterOf(files.length) : 0;
+  const points = net > 0 ? Math.min(100, bytePoints + scatter) : bytePoints;
+  return {
+    added,
+    removed,
+    net,
+    points,
+    bytePoints,
+    scatter,
+    filesChanged: files.length,
+    band: bandOf(points),
+    files,
+  };
 }

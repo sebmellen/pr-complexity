@@ -61,6 +61,8 @@ if (values.json) {
   console.log(
     `${result.points} pts (${result.band}) — net ${sign}${result.net} bytes, ${scope}`
   );
+  if (result.scatter > 0)
+    console.log(`  scatter: +${result.scatter} pts (${result.filesChanged} files changed)`);
   for (const f of result.files.filter((f) => f.netBytes > 0).slice(0, 5))
     console.log(`  +${f.netBytes}B  ${f.path}`);
   if (budget !== null)

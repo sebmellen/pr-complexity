@@ -17,8 +17,12 @@ try {
   diff = sh(`git diff --unified=0 --no-color ${pr.base.sha} ${pr.head.sha}`);
 }
 
-const { added, removed, net, points, band, files } = score(parseDiff(diff));
+const { added, removed, net, points, band, scatter, filesChanged, files } = score(
+  parseDiff(diff)
+);
 const sign = net > 0 ? '+' : '';
+const scatterRow =
+  scatter > 0 ? `\n| File-scatter penalty | +${scatter} pts (${filesChanged} files) |` : '';
 
 const verdict =
   points <= 0
@@ -42,7 +46,7 @@ const body = `${MARKER}
 |---|---:|
 | Added information | ~${added} bytes |
 | Removed information | ~${removed} bytes |
-| **Net complexity** | **${sign}${net} bytes** |
+| **Net complexity** | **${sign}${net} bytes** |${scatterRow}
 
 ${verdict}
 

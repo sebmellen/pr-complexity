@@ -3,7 +3,27 @@
   "version": "1.2.0",
   "description": "Score code changes by information content — K(diff | codebase)",
   "type": "module",
+  "license": "MIT",
   "bin": {
     "pr-complexity": "./cli.mjs"
-  }
+  },
+  "files": [
+    "cli.mjs",
+    "lib.mjs"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebmellen/pr-complexity.git"
+  },
+  "keywords": [
+    "code-complexity",
+    "pull-request",
+    "code-review",
+    "kolmogorov",
+    "compression",
+    "github-action"
+  ]
 }

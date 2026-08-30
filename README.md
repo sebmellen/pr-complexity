@@ -33,10 +33,10 @@ The action posts one comment per PR and updates it on every push.
 Zero dependencies, runs anywhere with Node 20+ and git:
 
 ```bash
-npx github:sebmellen/pr-complexity            # score uncommitted changes vs HEAD (incl. untracked files)
-npx github:sebmellen/pr-complexity --base main  # score HEAD vs merge-base of main (PR mode)
-npx github:sebmellen/pr-complexity --json       # machine-readable, per-file attribution
-npx github:sebmellen/pr-complexity --budget 40  # exit 1 if over budget
+npx pr-complexity              # score uncommitted changes vs HEAD (incl. untracked files)
+npx pr-complexity --base main  # score HEAD vs merge-base of main (PR mode)
+npx pr-complexity --json       # machine-readable, per-file attribution
+npx pr-complexity --budget 40  # exit 1 if over budget
 ```
 
 Because the score is cheap, deterministic, and signed, an agent can optimize against it — implement, score, simplify, repeat. The cheapest way to lower the score is to reuse existing patterns and delete dead code, so gaming it mostly means doing the right thing:

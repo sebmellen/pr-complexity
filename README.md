@@ -1,6 +1,6 @@
 # pr-complexity
 
-A GitHub Action that scores pull requests by **information content** instead of lines of code.
+A GitHub Action that scores pull requests by **information content** instead of lines of code. Language-agnostic: JS/TS, Python, Go, Rust, Ruby, Java, C/C++, C#, PHP, Swift, Kotlin, SQL, shell, Dockerfiles — anything text-based.
 
 It compresses the diff against the rest of your codebase (brotli). Code that repeats existing patterns — boilerplate, renames, house style — compresses to almost nothing. Genuinely new logic doesn't. Deletions earn symmetric credit. The raw byte count is then mapped onto a log-scale points score approximating the Kolmogorov complexity of the change given the codebase: `K(diff | repo)`.
 
@@ -74,8 +74,8 @@ The action sets `points` and `net_bytes` as step outputs, so you can gate on the
 ## How it works
 
 1. Diff the PR against its merge base (`git diff base...head`).
-2. Drop lockfiles, `*.gen.*`, `*.pb.*`, minified files, `dist/`, `node_modules/`, etc.
-3. Strip comments and whitespace from the added/removed lines.
+2. Drop lockfiles (`*.lock`, `*.sum`), generated code (`*.gen.*`, `*.pb.*`), minified files, and build output (`dist/`, `node_modules/`, `target/`, `__pycache__/`, …).
+3. Strip comments (`//`, `#`, `--`, `/* */` — heuristic) and whitespace from the added/removed lines.
 4. Concatenate the repo's source files (capped at 256 KB, excluding the files being changed so new code can't compress against itself) as a compression context.
 5. Score = `compress(context + added) − compress(context)` minus the same for removed lines, summed per file so every byte is attributable.
 

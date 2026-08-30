@@ -2,16 +2,19 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { brotliCompressSync, constants } from 'node:zlib';
 
-export const INCLUDE = /\.(ts|tsx|js|jsx|mts|cts|json|ya?ml|md|css|scss|html)$/;
+export const INCLUDE =
+  /\.(ts|tsx|js|jsx|mts|cts|mjs|cjs|py|go|rs|rb|java|kt|kts|scala|sc|c|h|cc|cpp|cxx|hpp|cs|php|swift|m|mm|sql|sh|bash|zsh|lua|pl|pm|r|jl|dart|vue|svelte|hs|ml|fs|fsx|ex|exs|erl|clj|cljs|groovy|tf|hcl|graphql|proto|json|ya?ml|toml|xml|html?|css|scss|less|md|mdx)$/;
+export const INCLUDE_FILES = /(^|\/)(Dockerfile|Makefile|Justfile)$/i;
 export const EXCLUDE = [
   /(^|\/)node_modules\//,
-  /(^|\/)(dist|build|out|coverage|vendor|fixtures?)(\/|$)/,
+  /(^|\/)(dist|build|out|coverage|vendor|fixtures?|target|__pycache__)(\/|$)/,
   /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb)$/,
-  /\.(min\.(js|css)|map|snap|lock|gen\.\w+|pb\.\w+)$/i,
+  /\.(min\.(js|css)|map|snap|lock|sum|gen\.\w+|pb\.\w+)$/i,
 ];
 export const CTX_LIMIT = 256 * 1024;
 
-export const scoreable = (p) => INCLUDE.test(p) && !EXCLUDE.some((re) => re.test(p));
+export const scoreable = (p) =>
+  (INCLUDE.test(p) || INCLUDE_FILES.test(p)) && !EXCLUDE.some((re) => re.test(p));
 
 export const sh = (cmd) => execSync(cmd, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
@@ -58,10 +61,15 @@ export function parseDiff(diff) {
   return files;
 }
 
+// Heuristic comment stripping across languages. `#` and `--` require a
+// following space so JS private fields (`#count`) and decrements (`x--`)
+// survive; `https://` in strings is still mangled. Good enough.
 const norm = (s) =>
   s
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/(^|\s)\/\/[^\n]*/g, '$1')
+    .replace(/(^|\s)#(\s|$)[^\n]*/g, '$1')
+    .replace(/(^|\s)--(\s|$)[^\n]*/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 
